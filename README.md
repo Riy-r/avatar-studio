@@ -1,1 +1,1 @@
-avatar-studio.
+avatar-studio
