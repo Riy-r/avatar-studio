@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Runtime data (never commit user photos, voices or generated videos)
+storage/
+worker_work/
+models/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets
+.env
