@@ -63,7 +63,7 @@ def job_status_ui(job_id):
         text += f"\nالخطأ: {view['error']}"
     video = None
     if view["has_video"]:
-        video = str(get_storage().path(job["artifacts"]["output"]))
+        video = str(get_storage().local_copy(job["artifacts"]["output"]))
     return text, video
 
 

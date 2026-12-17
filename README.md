@@ -6,7 +6,7 @@ Turn a few photos of one person and a script into a talking-head MP4.
 - **Output:** an MP4 with the avatar speaking the script.
 - **Architecture:** the API and UI run on your machine. Heavy GPU work runs on any worker (Colab, a Hugging Face Space, or a paid GPU), and jobs resume from the last finished stage if a worker stops.
 
-## Status: phase 1
+## Status: phase 2
 
 | Area | Status |
 |---|---|
@@ -17,8 +17,9 @@ Turn a few photos of one person and a script into a talking-head MP4.
 | Lip-sync via MuseTalk | Done through a configurable command (needs MuseTalk installed) |
 | Merge audio and video via FFmpeg | Done |
 | Job queue with leases and resume-after-stop | Done, covered by tests |
-| Storage on local disk | Done. Cloudflare R2 comes in phase 2 |
-| Colab notebook for the worker | Not yet (phase 2) |
+| Storage on local disk or Cloudflare R2 (`STORAGE_BACKEND`) | Done. R2 path is written but **not yet tested against a real bucket** |
+| Colab notebook for the worker (`notebooks/worker_colab.ipynb`) | Done, but **not yet run on Colab**; MuseTalk command is a placeholder you must set |
+| Admin token on the public API and UI | Done |
 
 ## Layout
 
@@ -29,6 +30,7 @@ app/
   db/         SQLite schema and queries (store.py)
   services/   stage machine (state.py), photo checks, file storage, business rules
   ui/         Gradio interface, mounted at /ui
+notebooks/    Colab notebook that runs the worker on a GPU
 worker/
   main.py     polling loop, heartbeat, stage runner
   client.py   HTTP client for the worker API
@@ -41,7 +43,7 @@ tests/        unit tests for the stage machine and the job queue (standard libra
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # on Colab use requirements-worker.txt
 cp .env.example .env   # then edit the values
 set -a; source .env; set +a
 ```
@@ -90,13 +92,23 @@ Only the worker that holds the lease can advance or fail a job, so two workers n
 
 ## Security
 
-- The API has no user login in phase 1. Expose it only through Tailscale.
+- Keep the API on Tailscale or your LAN. If a worker outside your network must reach it, set `ADMIN_TOKEN` first. It protects the public API (header `X-Admin-Token`) and the UI (basic auth, user `admin`).
+- A quick Cloudflare Tunnel (`cloudflared tunnel --url http://127.0.0.1:8000`) exposes the whole app, including `/ui`. For real use, create a named tunnel whose ingress rules send only `/worker/*` to the API, and keep `/ui` and the public API inside your network.
 - Workers authenticate with `WORKER_TOKEN` (header `X-Worker-Token`). Use a long random value.
 - Workers can write only under `jobs/`. Avatar photos and voices are written by the API.
-- Upload size is not limited yet. Add a limit at the reverse proxy before wider exposure.
+- Worker uploads are limited to 200 MB by declared Content-Length. Add a limit at the reverse proxy for chunked uploads.
 - Consent is recorded when an avatar is created. Only create avatars from people who agreed in writing.
+
+## Colab worker (phase 2)
+
+1. On your computer, set `ADMIN_TOKEN` and `WORKER_TOKEN` in `.env`, and start the API and a tunnel as above.
+2. Upload `ar_JO-karim-medium.onnx` (or your Piper model) to Google Drive under `MyDrive/avatar-studio/models/`.
+3. Open `notebooks/worker_colab.ipynb` in Colab, choose a GPU runtime, and run the cells in order.
+4. In the MuseTalk cell, replace the placeholder `MUSETALK_CMD` with the command that works with your MuseTalk install. Test it on one image and one WAV before starting the worker.
+
+If Colab disconnects, the job's lease expires after `WORKER_LEASE_SECONDS` and another worker resumes it at the same stage.
 
 ## Known limits
 
-- Phase 1 does not check that a photo contains exactly one face. A photo without a face will reach MuseTalk and fail there.
+- The photo check does not detect faces. It does not confirm that a photo contains exactly one face. A photo without a face will reach MuseTalk and fail there.
 - The script limit is `MAX_SCRIPT_CHARS` (characters). A duration limit of about 2 minutes will be checked against the generated audio in phase 3.

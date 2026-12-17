@@ -6,11 +6,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_conn, get_storage
+from app.api.deps import get_conn, get_storage, require_admin
 from app.db import store
 from app.services import library
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 class JobIn(BaseModel):
@@ -85,7 +85,7 @@ def get_video(job_id: str, conn=Depends(get_conn), storage=Depends(get_storage))
     if job is None or "output" not in job["artifacts"]:
         raise HTTPException(status_code=404, detail="video not ready")
     try:
-        path = storage.path(job["artifacts"]["output"])
+        path = storage.local_copy(job["artifacts"]["output"])
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="video file missing")
     return FileResponse(path, media_type="video/mp4", filename=f"{job_id}.mp4")

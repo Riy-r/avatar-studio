@@ -23,6 +23,15 @@ def require_worker(x_worker_token: str | None = Header(default=None)) -> None:
 
 router = APIRouter(prefix="/worker", dependencies=[Depends(require_worker)])
 
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+
+
+def body_limit_ok(request: Request) -> bool:
+    # Checks the declared length only. Chunked uploads without Content-Length
+    # are also limited at the reverse proxy.
+    length = request.headers.get("content-length")
+    return length is None or int(length) <= MAX_UPLOAD_BYTES
+
 
 class WorkerIn(BaseModel):
     worker_id: str = Field(min_length=1, max_length=100)
@@ -80,7 +89,7 @@ def fail(job_id: str, body: FailIn, conn=Depends(get_conn)):
 @router.get("/files/{key:path}")
 def download(key: str, storage=Depends(get_storage)):
     try:
-        path = storage.path(key)
+        path = storage.local_copy(key)
     except (ValueError, FileNotFoundError):
         raise HTTPException(status_code=404, detail="file not found")
     return FileResponse(path)
@@ -91,6 +100,8 @@ async def upload(key: str, request: Request, storage=Depends(get_storage)):
     # Workers may only write job outputs. Avatar photos and voices are written by the API.
     if not key.startswith("jobs/"):
         raise HTTPException(status_code=403, detail="workers may only write job files")
+    if not body_limit_ok(request):
+        raise HTTPException(status_code=413, detail="file too large")
     try:
         storage.put(key, await request.body())
     except ValueError:

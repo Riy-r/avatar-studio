@@ -27,7 +27,10 @@ api.include_router(worker_routes.router)
 def create_app() -> FastAPI:
     from app.ui.gradio_app import build_ui
 
-    return gr.mount_gradio_app(api, build_ui(), path="/ui")
+    # The UI calls services in-process, so it does not pass through the admin
+    # token check. Protect it with basic auth whenever ADMIN_TOKEN is set.
+    auth = ("admin", settings.admin_token) if settings.admin_token else None
+    return gr.mount_gradio_app(api, build_ui(), path="/ui", auth=auth)
 
 
 app = create_app()

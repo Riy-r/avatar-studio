@@ -15,7 +15,14 @@ def _get(name: str, default: str = "") -> str:
 class Settings:
     data_dir: Path
     db_path: Path
+    cache_dir: Path
+    storage_backend: str
+    r2_bucket: str
+    r2_endpoint: str
+    r2_access_key_id: str
+    r2_secret_access_key: str
     worker_token: str
+    admin_token: str
     lease_seconds: int
     max_script_chars: int
     piper_bin: str
@@ -31,7 +38,14 @@ def load_settings() -> Settings:
     return Settings(
         data_dir=data_dir,
         db_path=data_dir / "avatar.db",
+        cache_dir=data_dir / "cache",
+        storage_backend=_get("STORAGE_BACKEND", "local"),
+        r2_bucket=_get("R2_BUCKET"),
+        r2_endpoint=_get("R2_ENDPOINT"),
+        r2_access_key_id=_get("R2_ACCESS_KEY_ID"),
+        r2_secret_access_key=_get("R2_SECRET_ACCESS_KEY"),
         worker_token=_get("WORKER_TOKEN"),
+        admin_token=_get("ADMIN_TOKEN"),
         lease_seconds=int(_get("WORKER_LEASE_SECONDS", "300")),
         max_script_chars=int(_get("MAX_SCRIPT_CHARS", "1200")),
         piper_bin=_get("PIPER_BIN", "piper"),
