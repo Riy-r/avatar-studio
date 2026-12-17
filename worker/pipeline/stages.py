@@ -9,6 +9,7 @@ from pathlib import Path
 from app.core.config import settings
 from app.services import image_check
 from worker.context import StageContext, StageError
+from worker.pipeline import tts
 
 
 def run_preprocess(ctx: StageContext) -> dict[str, str]:
@@ -26,19 +27,30 @@ def run_preprocess(ctx: StageContext) -> dict[str, str]:
 
 def run_audio(ctx: StageContext) -> dict[str, str]:
     voice = ctx.job["voice"]
-    if voice["type"] != "preset":
-        raise StageError("استنساخ الصوت غير مفعّل في المرحلة الأولى")
-    if not settings.piper_voice_model:
-        raise StageError("PIPER_VOICE_MODEL غير مضبوط على الـ worker")
-
     out = ctx.workdir / "audio.wav"
-    subprocess.run(
-        [settings.piper_bin, "--model", settings.piper_voice_model, "--output_file", str(out)],
-        input=ctx.job["script"].encode("utf-8"),
-        check=True,
-        capture_output=True,
-        timeout=900,
-    )
+
+    if voice["type"] == "cloned":
+        if not voice["source_key"]:
+            raise StageError("ملف الصوت المستنسخ غير موجود")
+        speaker = ctx.download(voice["source_key"])
+        tts.synthesize_cloned(ctx.job["script"], speaker, out)
+    else:
+        if not settings.piper_voice_model:
+            raise StageError("PIPER_VOICE_MODEL غير مضبوط على الـ worker")
+        subprocess.run(
+            [settings.piper_bin, "--model", settings.piper_voice_model, "--output_file", str(out)],
+            input=ctx.job["script"].encode("utf-8"),
+            check=True,
+            capture_output=True,
+            timeout=900,
+        )
+
+    seconds = tts.wav_duration_seconds(out)
+    if seconds > settings.max_audio_seconds:
+        raise StageError(
+            f"مدة الصوت {seconds:.0f} ثانية تتجاوز الحد المسموح ({settings.max_audio_seconds:.0f} ثانية). "
+            "قصّر النص وأعد المحاولة."
+        )
     key = ctx.key("audio.wav")
     ctx.upload_file(key, out)
     return {"audio": key}

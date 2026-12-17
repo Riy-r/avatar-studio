@@ -25,6 +25,8 @@ class Settings:
     admin_token: str
     lease_seconds: int
     max_script_chars: int
+    max_audio_seconds: float
+    xtts_model: str
     piper_bin: str
     piper_voice_model: str
     piper_voice_name: str
@@ -48,6 +50,8 @@ def load_settings() -> Settings:
         admin_token=_get("ADMIN_TOKEN"),
         lease_seconds=int(_get("WORKER_LEASE_SECONDS", "300")),
         max_script_chars=int(_get("MAX_SCRIPT_CHARS", "1200")),
+        max_audio_seconds=float(_get("MAX_AUDIO_SECONDS", "120")),
+        xtts_model=_get("XTTS_MODEL", "tts_models/multilingual/multi-dataset/xtts_v2"),
         piper_bin=_get("PIPER_BIN", "piper"),
         piper_voice_model=_get("PIPER_VOICE_MODEL"),
         piper_voice_name=_get("PIPER_VOICE_NAME", "Karim"),
