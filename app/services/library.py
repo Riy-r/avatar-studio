@@ -6,7 +6,7 @@ import time
 
 from app.core.config import settings
 from app.db import store
-from app.services import image_check, state
+from app.services import face_check, image_check, state
 
 MIN_IMAGES = 3
 MAX_IMAGES = 10
@@ -32,6 +32,8 @@ def register_avatar(conn, storage, name: str, images: list[bytes], consent: bool
     checks = []
     for index, data in enumerate(images, 1):
         check = image_check.inspect(data)
+        if not check.problems:
+            check.problems.extend(face_check.check_face(data))
         problems.extend(f"الصورة {index}: {p}" for p in check.problems)
         checks.append(check)
     if problems:

@@ -6,14 +6,15 @@ Turn a few photos of one person and a script into a talking-head MP4.
 - **Output:** an MP4 with the avatar speaking the script.
 - **Architecture:** the API and UI run on your machine. Heavy GPU work runs on any worker (Colab, a Hugging Face Space, or a paid GPU), and jobs resume from the last finished stage if a worker stops.
 
-## Status: phase 2
+## Status: phase 3
 
 | Area | Status |
 |---|---|
 | Upload and validate photos (format, resolution, aspect ratio) | Done |
-| Face detection and single-face check | **Not yet** (phase 3) |
+| Single frontal face check (OpenCV Haar cascade) and blur check | Done, heuristic. Tune `BLUR_THRESHOLD` and `MIN_FACE_FRACTION` on your photos |
 | Preset voice via Piper | Done (needs a Piper model) |
-| Voice cloning from your WAV | Stored only; generation is **not yet** implemented (phase 3, XTTS) |
+| Voice cloning from your WAV (XTTS-v2, Arabic) | Done in code, sentence by sentence. **Not yet run**; needs `requirements-gpu.txt` and a GPU |
+| Audio length limit (`MAX_AUDIO_SECONDS`, default 120) | Done, checked on the worker before upload |
 | Lip-sync via MuseTalk | Done through a configurable command (needs MuseTalk installed) |
 | Merge audio and video via FFmpeg | Done |
 | Job queue with leases and resume-after-stop | Done, covered by tests |
@@ -99,7 +100,11 @@ Only the worker that holds the lease can advance or fail a job, so two workers n
 - Worker uploads are limited to 200 MB by declared Content-Length. Add a limit at the reverse proxy for chunked uploads.
 - Consent is recorded when an avatar is created. Only create avatars from people who agreed in writing.
 
-## Colab worker (phase 2)
+## Colab worker
+
+The notebook installs `requirements-gpu.txt` (Coqui TTS for voice cloning). Coqui pins its own numpy and torch, so expect a long install and possible conflicts with Colab's preinstalled packages.
+
+### Colab worker: steps
 
 1. On your computer, set `ADMIN_TOKEN` and `WORKER_TOKEN` in `.env`, and start the API and a tunnel as above.
 2. Upload `ar_JO-karim-medium.onnx` (or your Piper model) to Google Drive under `MyDrive/avatar-studio/models/`.
@@ -110,5 +115,6 @@ If Colab disconnects, the job's lease expires after `WORKER_LEASE_SECONDS` and a
 
 ## Known limits
 
-- The photo check does not detect faces. It does not confirm that a photo contains exactly one face. A photo without a face will reach MuseTalk and fail there.
-- The script limit is `MAX_SCRIPT_CHARS` (characters). A duration limit of about 2 minutes will be checked against the generated audio in phase 3.
+- The face check is a heuristic. It misses side profiles and can accept a photo that is still a poor input for MuseTalk.
+- The script limit is `MAX_SCRIPT_CHARS` (characters). The audio length limit is checked after synthesis, so a long script fails only after the audio stage.
+- XTTS needs a GPU for practical speed. On CPU it is very slow.
