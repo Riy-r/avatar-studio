@@ -104,7 +104,7 @@ Only the worker that holds the lease can advance or fail a job, so two workers n
 
 The notebook installs `requirements-gpu.txt` (Coqui TTS for voice cloning). Coqui pins its own numpy and torch, so expect a long install and possible conflicts with Colab's preinstalled packages.
 
-### Colab worker (details)
+### Colab worker: steps
 
 1. On your computer, set `ADMIN_TOKEN` and `WORKER_TOKEN` in `.env`, and start the API and a tunnel as above.
 2. Upload `ar_JO-karim-medium.onnx` (or your Piper model) to Google Drive under `MyDrive/avatar-studio/models/`.
@@ -115,6 +115,6 @@ If Colab disconnects, the job's lease expires after `WORKER_LEASE_SECONDS` and a
 
 ## Known limits
 
-- The photo check uses a heuristic for a single frontal face. A photo without a face will reach MuseTalk and fail there.
+- The face check is a heuristic. It misses side profiles and can accept a photo that is still a poor input for MuseTalk.
 - The script limit is `MAX_SCRIPT_CHARS` (characters). The audio length limit is checked after synthesis, so a long script fails only after the audio stage.
 - XTTS needs a GPU for practical speed. On CPU it is very slow.
